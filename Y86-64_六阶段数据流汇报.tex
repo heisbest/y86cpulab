@@ -1,0 +1,195 @@
+% 用 XeLaTeX 编译：xelatex Y86-64_六阶段数据流汇报.tex
+\documentclass[12pt]{article}
+\usepackage[paperwidth=32cm,paperheight=18cm,margin=1.25cm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{fancyhdr}
+\pagestyle{empty}
+\IfFontExistsTF{Noto Sans CJK SC}{\setmainfont{Noto Sans CJK SC}\setsansfont{Noto Sans CJK SC}}{\setmainfont{Microsoft YaHei}\setsansfont{Microsoft YaHei}}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}}{\setmonofont{Consolas}}
+\definecolor{ink}{HTML}{202020}
+\definecolor{subtle}{HTML}{666666}
+\definecolor{linegray}{HTML}{B8B8B8}
+\definecolor{papergray}{HTML}{F8F8F8}
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{0.45pt}
+\newcommand{\stage}[2]{\noindent\makebox[2.25cm][l]{\sffamily\bfseries #1}\parbox[t]{\dimexpr\linewidth-2.35cm\relax}{\raggedright #2}\par\vspace{0.23cm}}
+\newcommand{\smallstage}[2]{\noindent\makebox[2.4cm][l]{\sffamily\bfseries #1}\parbox[t]{\dimexpr\linewidth-2.4cm\relax}{\raggedright #2}\par\vspace{0.23cm}}
+\newcommand{\tinyStage}[2]{\noindent\makebox[2.05cm][l]{\sffamily\bfseries #1}\parbox[t]{\dimexpr\linewidth-2.05cm\relax}{\raggedright #2}\par\vspace{0.19cm}}
+\newcommand{\titleline}[3]{%
+  {\sffamily\fontsize{25}{30}\selectfont\bfseries #1}\hfill{\color{subtle}\sffamily\fontsize{12}{15}\selectfont #3}\par
+  \vspace{0.12cm}{\color{subtle}\fontsize{13}{17}\selectfont #2}\par
+  \vspace{0.24cm}{\color{linegray}\rule{\linewidth}{0.5pt}}\par\vspace{0.35cm}}
+\newcommand{\note}[1]{\par\vfill{\color{linegray}\rule{\linewidth}{0.5pt}}\par\vspace{0.14cm}{\color{subtle}\fontsize{11}{15}\selectfont #1}\par}
+\NewDocumentEnvironment{singleblock}{m +b}{%
+  \fcolorbox{linegray}{papergray}{\begin{minipage}[t][11.5cm][t]{\dimexpr\linewidth-0.9cm\relax}%
+  \vspace{0.33cm}\hspace{0.42cm}\begin{minipage}{\dimexpr\linewidth-0.84cm\relax}%
+  {\sffamily\fontsize{19}{23}\selectfont\bfseries #1}\par\vspace{0.25cm}%
+  {\color{linegray}\rule{\linewidth}{0.4pt}}\par\vspace{0.32cm}\fontsize{15}{21}\selectfont
+  #2%
+  \end{minipage}\end{minipage}}}{}
+\NewDocumentEnvironment{halfblock}{m +b}{%
+  \fcolorbox{linegray}{papergray}{\begin{minipage}[t][11.5cm][t]{13.91cm}%
+  \vspace{0.32cm}\hspace{0.35cm}\begin{minipage}{13.21cm}%
+  {\sffamily\fontsize{18}{22}\selectfont\bfseries #1}\par\vspace{0.25cm}%
+  {\color{linegray}\rule{\linewidth}{0.4pt}}\par\vspace{0.31cm}\fontsize{13.5}{19}\selectfont
+  #2%
+  \end{minipage}\end{minipage}}}{}
+\NewDocumentEnvironment{thirdblock}{m +b}{%
+  \fcolorbox{linegray}{papergray}{\begin{minipage}[t][11.5cm][t]{9.17cm}%
+  \vspace{0.29cm}\hspace{0.27cm}\begin{minipage}{8.63cm}%
+  {\sffamily\fontsize{15}{19}\selectfont\bfseries #1}\par\vspace{0.24cm}%
+  {\color{linegray}\rule{\linewidth}{0.4pt}}\par\vspace{0.28cm}\fontsize{11.7}{16.5}\selectfont
+  #2%
+  \end{minipage}\end{minipage}}}{}
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip=0pt plus 1pt
+\begin{document}
+
+\titleline{控制与空操作}{halt 停止执行；nop 只让 PC 顺序前进。}{01 / 07}
+\begin{minipage}[t]{14cm}
+\begin{halfblock}{halt（00）}
+\smallstage{取指}{识别 \texttt{I\_HALT}，\allowbreak\texttt{ifun=0}。}
+\smallstage{状态}{设置 \texttt{stat=HLT}，立即终止本条指令。}
+\smallstage{译码}{不执行。}
+\smallstage{执行}{不执行。}
+\smallstage{访存}{不执行。}
+\smallstage{写回}{不执行。}
+\smallstage{更新}{不执行；PC 保持当前地址。}
+\end{halfblock}
+\end{minipage}\hfill
+\begin{minipage}[t]{14cm}
+\begin{halfblock}{nop（10）}
+\smallstage{取指}{识别 \texttt{I\_NOP}，\allowbreak\texttt{valP=pc+1}。}
+\smallstage{译码}{不读寄存器。}
+\smallstage{执行}{不产生有效运算结果。}
+\smallstage{访存}{无操作。}
+\smallstage{写回}{不写寄存器。}
+\smallstage{更新}{\texttt{pc=valP}。}
+\end{halfblock}
+\end{minipage}
+\note{要点：halt 表示正常终止；nop 常用于填充或对齐。}
+\newpage
+
+\titleline{条件寄存器传送}{示例：cmovne \%rax, \%rbx；条件由此前 OPq 留下的 ZF/SF/OF 决定。}{02 / 07}
+\begin{singleblock}{cmovne \%rax, \%rbx}
+\stage{取指}{\texttt{rA=RAX}，\allowbreak\texttt{rB=RBX}，\allowbreak\texttt{ifun=4}；\allowbreak\texttt{valP=pc+2}。}
+\stage{译码}{\texttt{valA=reg[RAX]}；不读取第二个源寄存器。}
+\stage{执行}{\texttt{valE=valA}；根据条件码计算 \texttt{cnd=!ZF}。}
+\stage{访存}{无操作。}
+\stage{写回}{若 \texttt{cnd=1}，则 \texttt{reg[RBX]=valE}；否则不写。}
+\stage{更新}{\texttt{pc=valP}。}
+\end{singleblock}
+\note{rrmovq 是 ifun=0 的特例：条件恒成立，因此总是复制。}
+\newpage
+
+\titleline{数据传送}{三种方向：立即数→寄存器、寄存器→内存、内存→寄存器。}{03 / 07}
+\begin{minipage}[t]{9.2cm}
+\begin{thirdblock}{irmovq \$42, \%rdx}
+\tinyStage{取指}{\texttt{rB=RDX}，\allowbreak\texttt{valC=42}；\allowbreak\texttt{valP=pc+10}。}
+\tinyStage{译码}{不读寄存器。}
+\tinyStage{执行}{\texttt{valE=valC}。}
+\tinyStage{访存}{无操作。}
+\tinyStage{写回}{\texttt{reg[rB]=valE}。}
+\tinyStage{更新}{\texttt{pc=valP}。}
+\end{thirdblock}
+\end{minipage}\hfill
+\begin{minipage}[t]{9.2cm}
+\begin{thirdblock}{rmmovq \%rax, 8(\%rbx)}
+\tinyStage{取指}{\texttt{rA=RAX}，\allowbreak\texttt{rB=RBX}，\allowbreak\texttt{valC=8}；\allowbreak\texttt{valP=pc+10}。}
+\tinyStage{译码}{\texttt{valA=reg[RAX]}，\allowbreak\texttt{valB=reg[RBX]}。}
+\tinyStage{执行}{\texttt{valE=valB+valC}。}
+\tinyStage{访存}{\texttt{M[valE]=valA}。}
+\tinyStage{写回}{不写寄存器。}
+\tinyStage{更新}{\texttt{pc=valP}。}
+\end{thirdblock}
+\end{minipage}\hfill
+\begin{minipage}[t]{9.2cm}
+\begin{thirdblock}{mrmovq 8(\%rbx), \%rax}
+\tinyStage{取指}{\texttt{rA=RAX}，\allowbreak\texttt{rB=RBX}，\allowbreak\texttt{valC=8}；\allowbreak\texttt{valP=pc+10}。}
+\tinyStage{译码}{\texttt{valB=reg[RBX]}。}
+\tinyStage{执行}{\texttt{valE=valB+valC}。}
+\tinyStage{访存}{\texttt{valM=M[valE]}。}
+\tinyStage{写回}{\texttt{reg[rA]=valM}。}
+\tinyStage{更新}{\texttt{pc=valP}。}
+\end{thirdblock}
+\end{minipage}
+\note{rmmovq 与 mrmovq 都用 valE 计算地址；区别在于访存阶段的读写方向。}
+\newpage
+
+\titleline{函数调用与返回}{call 压入返回地址并进入函数；ret 弹出返回地址。}{04 / 07}
+\begin{minipage}[t]{14cm}
+\begin{halfblock}{call target}
+\smallstage{取指}{\texttt{valC=target}；\allowbreak\texttt{valP} 是返回地址。}
+\smallstage{译码}{\texttt{valB=reg[RSP]}（旧栈顶）。}
+\smallstage{执行}{\texttt{valE=valB-8}（新栈顶）。}
+\smallstage{访存}{\texttt{M[valE]=valP}。}
+\smallstage{写回}{\texttt{reg[RSP]=valE}。}
+\smallstage{更新}{\texttt{pc=valC}，进入函数。}
+\end{halfblock}
+\end{minipage}\hfill
+\begin{minipage}[t]{14cm}
+\begin{halfblock}{ret}
+\smallstage{取指}{识别 \texttt{I\_RET}，\allowbreak\texttt{valP=pc+1}。}
+\smallstage{译码}{\texttt{valA=valB=reg[RSP]}。}
+\smallstage{执行}{\texttt{valE=valB+8}。}
+\smallstage{访存}{\texttt{valM=M[valA]}。}
+\smallstage{写回}{\texttt{reg[RSP]=valE}。}
+\smallstage{更新}{\texttt{pc=valM}，返回调用者。}
+\end{halfblock}
+\end{minipage}
+\note{call 保存的是下一条指令的地址；ret 据此返回到调用点之后。}
+\newpage
+
+\titleline{栈操作}{栈向低地址增长；每个元素占 8 字节；\%rsp 保存栈顶地址。}{05 / 07}
+\begin{minipage}[t]{14cm}
+\begin{halfblock}{pushq \%rax}
+\smallstage{取指}{\texttt{rA=RAX}，\allowbreak\texttt{valP=pc+2}。}
+\smallstage{译码}{\texttt{valA=reg[RAX]}，\allowbreak\texttt{valB=reg[RSP]}。}
+\smallstage{执行}{\texttt{valE=valB-8}。}
+\smallstage{访存}{\texttt{M[valE]=valA}。}
+\smallstage{写回}{\texttt{reg[RSP]=valE}。}
+\smallstage{更新}{\texttt{pc=valP}。}
+\end{halfblock}
+\end{minipage}\hfill
+\begin{minipage}[t]{14cm}
+\begin{halfblock}{popq \%rax}
+\smallstage{取指}{\texttt{rA=RAX}，\allowbreak\texttt{valP=pc+2}。}
+\smallstage{译码}{\texttt{valA=valB=reg[RSP]}。}
+\smallstage{执行}{\texttt{valE=valB+8}。}
+\smallstage{访存}{\texttt{valM=M[valA]}。}
+\smallstage{写回}{先写 \texttt{RSP=valE}，再写 \texttt{RAX=valM}。}
+\smallstage{更新}{\texttt{pc=valP}。}
+\end{halfblock}
+\end{minipage}
+\note{特殊情况 popq \%rsp：后写入的 valM 覆盖先写入的 valE。}
+\newpage
+
+\titleline{条件跳转}{示例：jne target；读取此前 OPq 留下的条件码。}{06 / 07}
+\begin{singleblock}{jne target}
+\stage{取指}{\texttt{icode=I\_JMP}，\allowbreak\texttt{ifun=4}；\allowbreak\texttt{valC=target}，\allowbreak\texttt{valP=pc+9}。}
+\stage{译码}{不读寄存器。}
+\stage{执行}{\texttt{cnd=!ZF}；ZF 为 0 表示“不相等”。}
+\stage{访存}{无操作。}
+\stage{写回}{不写寄存器。}
+\stage{更新}{若 \texttt{cnd=1}，\allowbreak\texttt{pc=valC}；否则 \texttt{pc=valP}。}
+\end{singleblock}
+\note{jmp 是 ifun=0 的特例：条件恒成立，因此总是跳转。}
+\newpage
+
+\titleline{算术与逻辑运算}{示例：addq \%rdx, \%rax；同类指令还有 subq、andq、xorq。}{07 / 07}
+\begin{singleblock}{addq \%rdx, \%rax}
+\stage{取指}{\texttt{icode=I\_ALU}，\allowbreak\texttt{ifun=0}，\allowbreak\texttt{rA=RDX}，\allowbreak\texttt{rB=RAX}；\allowbreak\texttt{valP=pc+2}。}
+\stage{译码}{\texttt{valA=reg[RDX]}，\allowbreak\texttt{valB=reg[RAX]}。}
+\stage{执行}{\texttt{valE=valB+valA}；更新条件码 ZF、SF、OF。}
+\stage{访存}{无操作。}
+\stage{写回}{\texttt{reg[RAX]=valE}。}
+\stage{更新}{\texttt{pc=valP}。}
+\end{singleblock}
+\note{OPq 总把运算结果写回 rB；ifun 决定执行阶段使用加、减、与或异或。}
+
+\end{document}
